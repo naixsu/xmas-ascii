@@ -4,10 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>/*[|template_title|]*/0</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
 <style>
   html, body { margin: 0; min-height: 100%; background: #0b0d16; }
   body {
-    font-family: Menlo, Consolas, "Courier New", monospace; color: #f2f5fb;
+    font-family: "VT323", Menlo, Consolas, monospace; color: #f2f5fb;
     display: flex; align-items: center; justify-content: center; min-height: 100vh;
     padding: 20px; box-sizing: border-box;
   }
@@ -15,7 +18,7 @@
 
   .lock { width: min(360px, 100%); text-align: center; }
 
-  pre.tree { margin: 0 0 18px; font-size: 16px; line-height: 1.15; color: #4fd16a; }
+  pre.tree { margin: 0 0 18px; font-family: inherit; font-size: 22px; line-height: 1; color: #4fd16a; }
   .star { color: #ffd34d; animation: blink 1.2s steps(1) infinite; }
   .trunk { color: #b9824f; }
   .light { animation: blink 1.6s steps(1) infinite; }
@@ -23,28 +26,28 @@
   .light:nth-child(2n) { animation-delay: 0.8s; }
   @keyframes blink { 50% { opacity: 0.25; } }
 
-  .title { color: #ff4d5e; font-size: 22px; font-weight: bold; margin: 0 0 8px; }
-  .instructions { color: #8a93ad; font-size: 14px; line-height: 1.5; margin: 0 0 22px; }
+  .title { color: #ff4d5e; font-size: 34px; font-weight: normal; margin: 0 0 8px; }
+  .instructions { color: #8a93ad; font-size: 19px; line-height: 1.3; margin: 0 0 22px; }
 
   .field { display: flex; align-items: center; border-bottom: 2px dashed #ffd34d; margin-bottom: 8px; }
   .field::before { content: ">"; color: #ffd34d; padding-right: 8px; }
   #staticrypt-password {
     flex: 1; min-width: 0; background: none; border: none; outline: none; color: #f2f5fb;
-    font: inherit; font-size: 16px; padding: 10px 0;  /* 16px stops iPhones from zooming in */
+    font: inherit; font-size: 21px; padding: 8px 0;  /* 16px or more stops iPhones from zooming in */
   }
   #staticrypt-password::placeholder { color: #5d6884; }
-  .toggle { background: none; border: none; color: #8a93ad; font: inherit; font-size: 13px; cursor: pointer; padding: 10px 0 10px 8px; }
+  .toggle { background: none; border: none; color: #8a93ad; font: inherit; font-size: 17px; cursor: pointer; padding: 8px 0 8px 8px; }
 
-  .error { color: #ff4d5e; font-size: 13px; min-height: 18px; margin: 0 0 10px; text-align: left; }
+  .error { color: #ff4d5e; font-size: 17px; min-height: 18px; margin: 0 0 10px; text-align: left; }
 
-  .remember { display: flex; align-items: center; gap: 8px; color: #8a93ad; font-size: 14px; margin-bottom: 20px; cursor: pointer; text-align: left; }
+  .remember { display: flex; align-items: center; gap: 8px; color: #8a93ad; font-size: 19px; margin-bottom: 20px; cursor: pointer; text-align: left; }
   .remember input { position: absolute; opacity: 0; }
   .remember .box::before { content: "[ ]"; color: #ffd34d; }
   .remember input:checked + .box::before { content: "[x]"; }
 
   .open {
     width: 100%; background: #0b0d16; color: #ffd34d; border: 2px dashed #ffd34d;
-    font: inherit; font-size: 16px; padding: 12px; cursor: pointer;
+    font: inherit; font-size: 22px; padding: 10px; cursor: pointer;
   }
   .open:active { background: #2a2410; }
 

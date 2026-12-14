@@ -5,17 +5,22 @@
 <!-- viewport-fit=cover lets the buttons sit above the iPhone home bar. -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Our 2026</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
 <style>
+  /* VT323 is a terminal-style font for the cards, buttons and list. The tree keeps plain monospace. */
+  :root { --ui-font: "VT323", Menlo, Consolas, monospace; }
   html, body { margin: 0; background: #0b0d16; overflow: hidden; }
   /* Fixed to the visible screen, so the page doesn't jump when a phone's address bar hides. */
   /* touch-action: manipulation stops double-tap zoom. */
   body { position: fixed; inset: 0; touch-action: manipulation; }
   canvas { display: block; width: 100%; height: 100%; }
   button {
-    font-family: monospace; font-size: 16px; background: #0b0d16; color: #ffd34d;
+    font-family: var(--ui-font); font-size: 20px; background: #0b0d16; color: #ffd34d;
     border: 1px solid #ffd34d; padding: 10px 16px; cursor: pointer;
     user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
-    -webkit-tap-highlight-color: transparent; touch-action: none;
+    -webkit-tap-highlight-color: transparent;
   }
   button:active { background: #2a2410; }
   .hidden { display: none !important; }
@@ -24,13 +29,14 @@
     position: fixed; left: 0; right: 0; bottom: calc(10px + env(safe-area-inset-bottom));
     display: flex; justify-content: center; align-items: center; gap: 10px; padding: 0 10px;
   }
-  #controls .move { font-size: 24px; min-width: 76px; min-height: 52px; }
+  /* touch-action: none lets ▲ and ▼ be held down without the page scrolling or zooming. */
+  #controls .move { font-size: 24px; min-width: 76px; min-height: 52px; touch-action: none; }
   #middle { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
   #progress {
-    font-size: 13px; white-space: nowrap; background: none;
+    font-size: 17px; white-space: nowrap; background: none;
     padding: 4px 8px; border-color: #3a4158; color: #8a93ad;
   }
-  #view { padding: 6px 12px; font-size: 14px; }
+  #view { padding: 6px 12px; font-size: 18px; }
 
   #card {
     position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
@@ -38,30 +44,30 @@
     padding: calc(12px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom));
   }
   #card .frame {
-    font-family: monospace; color: #f2f5fb; background: #0b0d16; text-align: center;
+    font-family: var(--ui-font); font-size: 21px; color: #f2f5fb; background: #0b0d16; text-align: center;
     border: 2px dashed #ffd34d; padding: 18px; width: min(520px, 100%);
     max-height: 100%; overflow: auto; box-sizing: border-box;
   }
-  #card-step { color: #ffd34d; font-size: 12px; }
-  #card-title { color: #ff4d5e; margin: 6px 0 10px; }
+  #card-step { color: #ffd34d; font-size: 16px; }
+  #card-title { color: #ff4d5e; font-size: 34px; font-weight: normal; margin: 4px 0 10px; }
   #card-photo { max-width: 100%; max-height: 45vh; display: block; margin: 0 auto 12px; border: 1px solid #5d6884; }
   #card-close { min-height: 48px; min-width: 140px; }
-  #card-restart { margin-top: 14px; border-color: #3a4158; color: #8a93ad; font-size: 13px; padding: 8px 14px; }
+  #card-restart { margin-top: 14px; border-color: #3a4158; color: #8a93ad; font-size: 17px; padding: 8px 14px; }
   #card-nophoto { border: 1px dashed #5d6884; color: #5d6884; padding: 40px 0; margin-bottom: 12px; }
-  #card-text { white-space: pre-line; line-height: 1.5; margin: 0 0 16px; }
-  #card-hint { white-space: pre-line; line-height: 1.5; margin: -4px 0 16px; color: #8a93ad; font-size: 13px; }
+  #card-text { white-space: pre-line; line-height: 1.3; margin: 0 0 16px; }
+  #card-hint { white-space: pre-line; line-height: 1.5; margin: -4px 0 16px; color: #8a93ad; font-size: 17px; line-height: 1.3; }
 
   /* The list sits in the right panel on wide screens and covers the screen on phones. */
-  #list { position: fixed; font-family: monospace; color: #f2f5fb; overflow-y: auto; box-sizing: border-box; }
+  #list { position: fixed; font-family: var(--ui-font); color: #f2f5fb; overflow-y: auto; box-sizing: border-box; }
   #list.docked { top: 0; right: 0; bottom: 0; padding: 16px 14px; }
   #list.overlay {
     inset: 0; background: rgba(5, 6, 12, 0.94); display: flex; flex-direction: column; align-items: center;
     padding: calc(20px + env(safe-area-inset-top)) 16px calc(20px + env(safe-area-inset-bottom));
   }
-  #list h3 { color: #ffd34d; font-weight: normal; font-size: 15px; margin: 0 0 12px; text-align: center; }
+  #list h3 { color: #ffd34d; font-weight: normal; font-size: 22px; margin: 0 0 12px; text-align: center; }
   #list-items { list-style: none; padding: 0; margin: 0; width: 100%; max-width: 320px; }
   #list-items li { margin: 0 0 8px; }
-  #list-items button { width: 100%; text-align: left; padding: 8px 12px; font-size: 14px; }
+  #list-items button { width: 100%; text-align: left; padding: 8px 12px; font-size: 19px; }
   #list-items button:disabled { color: #5d6884; border-color: #2a3042; cursor: default; }
   #list.docked #list-close { display: none; }
   #list-close { margin-top: 8px; min-height: 48px; min-width: 140px; }
@@ -508,7 +514,9 @@ function update(dt) {
   }
 
   const seen = stops.filter(stop => stop.seen).length;
-  el("progress").textContent = (docked ? "" : "☰ ") + "memories " + seen + " / " + stops.length;
+  // Only touch the page when the text changes. Rewriting it every frame can make iPhones need two taps.
+  const progress = (docked ? "" : "☰ ") + "memories " + seen + " / " + stops.length;
+  if (el("progress").textContent !== progress) el("progress").textContent = progress;
   el("view").classList.toggle("hidden", !stopHere());
 }
 
