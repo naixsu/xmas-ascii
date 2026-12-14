@@ -37,15 +37,16 @@ EOF
 
 # 2. Encrypt it. StatiCrypt asks for the password, so it never appears in a file
 #    or in your shell history. The "remember me" box saves it on her phone.
-npx --yes staticrypt@3 "$work/index.html" -d . \
+#    lock.html is the ASCII-style password screen.
+npx --yes staticrypt@3 "$work/index.html" -d . -t lock.html \
   --template-title "Our 2026" \
   --template-instructions "Enter the password to open your present." \
   --template-placeholder "password" \
-  --template-button "open" \
-  --template-error "Not quite. Try again." \
+  --template-button "[ open ]" \
+  --template-error "not quite. try again." \
   --template-remember "remember me on this device" \
-  --template-color-primary "#ffd34d" \
-  --template-color-secondary "#0b0d16"
+  --template-toggle-show "show password" \
+  --template-toggle-hide "hide password"
 
 echo
 echo "Done: index.html ($(du -k index.html | cut -f1) KB) is encrypted and safe to push."
