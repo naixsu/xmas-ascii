@@ -193,6 +193,25 @@ let finished = false;
 let yaw = 0;
 const held = { up: false, down: false };
 
+// iPhone Safari sometimes skips the click on the first tap, so on touch screens a button acts
+// when the finger lifts. A touch that moved more than 10px was a scroll and does nothing.
+// preventDefault cancels the browser's own click, so the tap can't also hit whatever appears
+// under the finger next. Mouse and keyboard still use the normal click.
+function onTap(button, action) {
+  let startX = 0, startY = 0;
+  button.addEventListener("touchstart", e => {
+    startX = e.changedTouches[0].clientX;
+    startY = e.changedTouches[0].clientY;
+  }, { passive: true });
+  button.addEventListener("touchend", e => {
+    const touch = e.changedTouches[0];
+    if (Math.hypot(touch.clientX - startX, touch.clientY - startY) > 10) return;
+    e.preventDefault();
+    if (!button.disabled) action();
+  });
+  button.addEventListener("click", action);
+}
+
 const card = el("card");
 const controls = el("controls");
 
@@ -233,7 +252,7 @@ function closeCard() {
   controls.classList.remove("hidden");
   mode = "play";
 }
-el("card-close").addEventListener("click", closeCard);
+onTap(el("card-close"), closeCard);
 
 // The visited checkpoint the player stands on, for the "view" button.
 function stopHere() {
@@ -245,7 +264,7 @@ function openStopHere() {
   if (here === "finale") showCard(FINALE, "the top", "♥");
   else if (here) showCard(here, "memory " + (stops.indexOf(here) + 1) + " / " + stops.length, "continue");
 }
-el("view").addEventListener("click", openStopHere);
+onTap(el("view"), openStopHere);
 
 // On wide screens the list is docked in the right panel and always shown.
 // On phones, the "memories" button opens it over the whole screen.
@@ -263,7 +282,7 @@ function renderList() {
     const icon = entry.star ? "★ " : "♥ ";
     if (entry.unlocked) {
       button.textContent = icon + entry.memory.title;
-      button.addEventListener("click", () => {
+      onTap(button, () => {
         closeList();
         showCard(entry.memory, entry.step, "close");
       });
@@ -302,8 +321,8 @@ function closeList() {
   controls.classList.remove("hidden");
   mode = "play";
 }
-el("progress").addEventListener("click", openList);
-el("list-close").addEventListener("click", closeList);
+onTap(el("progress"), openList);
+onTap(el("list-close"), closeList);
 
 const UP_KEYS = ["ArrowUp", "ArrowRight", "w", "d"], DOWN_KEYS = ["ArrowDown", "ArrowLeft", "s", "a"];
 addEventListener("keydown", e => {
@@ -553,7 +572,7 @@ function startOver() {
   renderList();
   closeCard();
 }
-el("card-restart").addEventListener("click", startOver);
+onTap(el("card-restart"), startOver);
 addEventListener("pagehide", saveProgress);
 
 // Turns the tree the short way round to face the player when the title card closes.
