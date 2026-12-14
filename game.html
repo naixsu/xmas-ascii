@@ -1,0 +1,637 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- viewport-fit=cover lets the buttons sit above the iPhone home bar. -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Our 2026</title>
+<style>
+  html, body { margin: 0; background: #0b0d16; overflow: hidden; }
+  /* Fixed to the visible screen, so the page doesn't jump when a phone's address bar hides. */
+  /* touch-action: manipulation stops double-tap zoom. */
+  body { position: fixed; inset: 0; touch-action: manipulation; }
+  canvas { display: block; width: 100%; height: 100%; }
+  button {
+    font-family: monospace; font-size: 16px; background: #0b0d16; color: #ffd34d;
+    border: 1px solid #ffd34d; padding: 10px 16px; cursor: pointer;
+    user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent; touch-action: none;
+  }
+  button:active { background: #2a2410; }
+  .hidden { display: none !important; }
+
+  #controls {
+    position: fixed; left: 0; right: 0; bottom: calc(10px + env(safe-area-inset-bottom));
+    display: flex; justify-content: center; align-items: center; gap: 10px; padding: 0 10px;
+  }
+  #controls .move { font-size: 24px; min-width: 76px; min-height: 52px; }
+  #middle { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
+  #progress {
+    font-size: 13px; white-space: nowrap; background: none;
+    padding: 4px 8px; border-color: #3a4158; color: #8a93ad;
+  }
+  #view { padding: 6px 12px; font-size: 14px; }
+
+  #card {
+    position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: rgba(5, 6, 12, 0.75); box-sizing: border-box;
+    padding: calc(12px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom));
+  }
+  #card .frame {
+    font-family: monospace; color: #f2f5fb; background: #0b0d16; text-align: center;
+    border: 2px dashed #ffd34d; padding: 18px; width: min(520px, 100%);
+    max-height: 100%; overflow: auto; box-sizing: border-box;
+  }
+  #card-step { color: #ffd34d; font-size: 12px; }
+  #card-title { color: #ff4d5e; margin: 6px 0 10px; }
+  #card-photo { max-width: 100%; max-height: 45vh; display: block; margin: 0 auto 12px; border: 1px solid #5d6884; }
+  #card-close { min-height: 48px; min-width: 140px; }
+  #card-restart { margin-top: 14px; border-color: #3a4158; color: #8a93ad; font-size: 13px; padding: 8px 14px; }
+  #card-nophoto { border: 1px dashed #5d6884; color: #5d6884; padding: 40px 0; margin-bottom: 12px; }
+  #card-text { white-space: pre-line; line-height: 1.5; margin: 0 0 16px; }
+  #card-hint { white-space: pre-line; line-height: 1.5; margin: -4px 0 16px; color: #8a93ad; font-size: 13px; }
+
+  /* The list sits in the right panel on wide screens and covers the screen on phones. */
+  #list { position: fixed; font-family: monospace; color: #f2f5fb; overflow-y: auto; box-sizing: border-box; }
+  #list.docked { top: 0; right: 0; bottom: 0; padding: 16px 14px; }
+  #list.overlay {
+    inset: 0; background: rgba(5, 6, 12, 0.94); display: flex; flex-direction: column; align-items: center;
+    padding: calc(20px + env(safe-area-inset-top)) 16px calc(20px + env(safe-area-inset-bottom));
+  }
+  #list h3 { color: #ffd34d; font-weight: normal; font-size: 15px; margin: 0 0 12px; text-align: center; }
+  #list-items { list-style: none; padding: 0; margin: 0; width: 100%; max-width: 320px; }
+  #list-items li { margin: 0 0 8px; }
+  #list-items button { width: 100%; text-align: left; padding: 8px 12px; font-size: 14px; }
+  #list-items button:disabled { color: #5d6884; border-color: #2a3042; cursor: default; }
+  #list.docked #list-close { display: none; }
+  #list-close { margin-top: 8px; min-height: 48px; min-width: 140px; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="controls" class="hidden">
+  <button id="down" class="move">▼</button>
+  <div id="middle">
+    <button id="progress"></button>
+    <button id="view" class="hidden">view ♥</button>
+  </div>
+  <button id="up" class="move">▲</button>
+</div>
+
+<div id="list" class="hidden">
+  <h3>our 2026</h3>
+  <ol id="list-items"></ol>
+  <button id="list-close">back to the tree</button>
+</div>
+
+<div id="card">
+  <div class="frame">
+    <div id="card-step"></div>
+    <h2 id="card-title"></h2>
+    <img id="card-photo" alt="">
+    <div id="card-nophoto">[ photo goes here ]</div>
+    <p id="card-text"></p>
+    <p id="card-hint" class="hidden"></p>
+    <button id="card-close"></button>
+    <div><button id="card-restart" class="hidden">start over</button></div>
+  </div>
+</div>
+
+<script src="memories.js"></script>
+<script>
+"use strict";
+
+const el = id => document.getElementById(id);
+
+const CLIMB_SPEED = 0.045;   // share of the whole path climbed per second
+const TURNS = 3;             // times the path wraps around the tree
+const RAMP = ".:-=+*#%";     // dark to bright. The player is drawn as @, so the tree never uses it.
+const BG = "#0b0d16";
+const GREEN = "#4fd16a", RED = "#ff4d5e", GOLD = "#ffd34d", BLUE = "#5ab4ff";
+const WHITE = "#f2f5fb", BROWN = "#b9824f", GRAY = "#5d6884", DIMGOLD = "#7a6a2e";
+const LIGHT_COLORS = [RED, GOLD, BLUE, WHITE];
+
+const BANNER = [
+  "          __  __",
+  "         |  \\/  | ___ _ __ _ __ _   _",
+  "         | |\\/| |/ _ \\ '__| '__| | | |",
+  "         | |  | |  __/ |  | |  | |_| |",
+  "         |_|  |_|\\___|_|  |_|   \\__, |",
+  "                                |___/",
+  "",
+  "  ____ _          _     _",
+  " / ___| |__  _ __(_)___| |_ _ __ ___   __ _ ___",
+  "| |   | '_ \\| '__| / __| __| '_ ` _ \\ / _` / __|",
+  "| |___| | | | |  | \\__ \\ |_| | | | | | (_| \\__ \\",
+  " \\____|_| |_|_|  |_|___/\\__|_| |_| |_|\\__,_|___/",
+];
+const STAR = ["\\|/", "-*-", "/|\\"];
+const TRUNK = ["|   |", "|___|"];
+
+// The tree is three stacked cones of points. y grows downward and z points toward the viewer.
+const TIERS = [
+  { top: -1.0,  bottom: -0.3, radius: 0.45 },
+  { top: -0.6,  bottom: 0.25, radius: 0.65 },
+  { top: -0.15, bottom: 0.8,  radius: 0.85 },
+];
+const TREE_TOP = -1.0, TREE_BOTTOM = 0.8;
+
+const points = [];
+for (const tier of TIERS) {
+  for (let i = 0; i < 2500; i++) {
+    // sqrt spreads the points evenly over the cone's surface. Plain random() bunches them at the tip.
+    const u = Math.sqrt(Math.random());
+    const angle = Math.random() * 2 * Math.PI;
+    const r = u * tier.radius;
+    points.push({ x: r * Math.cos(angle), y: tier.top + u * (tier.bottom - tier.top),
+                  z: r * Math.sin(angle), r, light: null });
+  }
+}
+for (let i = 0; i < 30; i++) {
+  const tier = TIERS[i % 3];
+  const u = 0.4 + 0.6 * Math.random(), angle = Math.random() * 2 * Math.PI;
+  const r = u * tier.radius * 1.05;
+  points.push({ x: r * Math.cos(angle), y: tier.top + u * (tier.bottom - tier.top),
+                z: r * Math.sin(angle), r, light: LIGHT_COLORS[i % 4], blink: Math.random() * 6 });
+}
+
+// Width of the tree at height y. Where tiers overlap, the wider one counts.
+function radiusAt(y) {
+  let r = 0;
+  for (const tier of TIERS) {
+    if (y >= tier.top && y <= tier.bottom) {
+      r = Math.max(r, (y - tier.top) / (tier.bottom - tier.top) * tier.radius);
+    }
+  }
+  return r;
+}
+
+// The path is a spiral. s is 0 at the trunk and 1 just under the star.
+// The minus sign on the angle makes the trail climb from right to left.
+function pathPos(s) {
+  const y = (TREE_BOTTOM - 0.03) - s * ((TREE_BOTTOM - 0.03) - (TREE_TOP + 0.12));
+  const angle = -s * TURNS * 2 * Math.PI;
+  const r = radiusAt(y) * 1.08 + 0.03;
+  return { x: r * Math.cos(angle), y, z: r * Math.sin(angle), angle };
+}
+const trail = [];
+for (let k = 0; k <= 500; k++) trail.push({ ...pathPos(k / 500), s: k / 500 });
+
+// Checkpoints are spaced evenly along the path. The star at s = 1 is the finale.
+const stops = CHECKPOINTS.map((memory, i) => ({ ...memory, s: (i + 1) / (CHECKPOINTS.length + 1), seen: false }));
+
+let mode = "intro";   // "intro", "play", "card" or "list"
+let player = 0;       // position on the path, from 0 to 1
+let finished = false;
+let yaw = 0;
+const held = { up: false, down: false };
+
+const card = el("card");
+const controls = el("controls");
+
+function showCard(memory, step, buttonText, hint = "") {
+  renderList();
+  el("card-step").textContent = step;
+  el("card-title").textContent = memory.title;
+  el("card-text").textContent = memory.text;
+  el("card-hint").textContent = hint;
+  el("card-hint").classList.toggle("hidden", !hint);
+  const img = el("card-photo"), none = el("card-nophoto");
+  if (memory.photo) {
+    // Hide the old photo until the new one loads, so the previous month never flashes up.
+    img.classList.add("hidden");
+    none.textContent = "loading photo...";
+    none.classList.remove("hidden");
+    img.onload = () => { img.classList.remove("hidden"); none.classList.add("hidden"); };
+    img.onerror = () => { none.textContent = "[ photo goes here ]"; };
+    img.removeAttribute("src");
+    img.src = memory.photo;
+  } else {
+    none.textContent = "[ photo goes here ]";
+    img.classList.add("hidden");
+    // INTRO has no photo field, so it gets no photo box.
+    none.classList.toggle("hidden", memory.photo === undefined);
+  }
+  el("card-close").textContent = buttonText;
+  el("card-restart").classList.add("hidden");
+  card.classList.remove("hidden");
+  controls.classList.add("hidden");
+  held.up = held.down = false;
+  mode = "card";
+}
+
+function closeCard() {
+  if (mode === "intro") start();
+  card.classList.add("hidden");
+  controls.classList.remove("hidden");
+  mode = "play";
+}
+el("card-close").addEventListener("click", closeCard);
+
+// The visited checkpoint the player stands on, for the "view" button.
+function stopHere() {
+  if (finished && player > 0.995) return "finale";
+  return stops.find(stop => stop.seen && Math.abs(stop.s - player) < 0.012) || null;
+}
+function openStopHere() {
+  const here = stopHere();
+  if (here === "finale") showCard(FINALE, "the top", "♥");
+  else if (here) showCard(here, "memory " + (stops.indexOf(here) + 1) + " / " + stops.length, "continue");
+}
+el("view").addEventListener("click", openStopHere);
+
+// On wide screens the list is docked in the right panel and always shown.
+// On phones, the "memories" button opens it over the whole screen.
+const list = el("list");
+let side = 0;   // width of each side panel, in characters
+let docked = false;
+
+function renderList() {
+  const items = el("list-items");
+  items.innerHTML = "";
+  const entries = stops.map((stop, i) => ({ memory: stop, unlocked: stop.seen, step: "memory " + (i + 1) + " / " + stops.length }));
+  entries.push({ memory: FINALE, unlocked: finished, step: "the top", star: true });
+  for (const entry of entries) {
+    const button = document.createElement("button");
+    const icon = entry.star ? "★ " : "♥ ";
+    if (entry.unlocked) {
+      button.textContent = icon + entry.memory.title;
+      button.addEventListener("click", () => {
+        closeList();
+        showCard(entry.memory, entry.step, "close");
+      });
+    } else {
+      button.textContent = icon + "? ? ?";
+      button.disabled = true;
+    }
+    const li = document.createElement("li");
+    li.appendChild(button);
+    items.appendChild(li);
+  }
+}
+
+function layoutList() {
+  list.classList.toggle("docked", docked);
+  list.classList.toggle("overlay", !docked);
+  if (docked) {
+    list.style.width = Math.floor(side * cw) + "px";
+    list.classList.remove("hidden");
+  } else {
+    list.style.width = "";
+    if (mode !== "list") list.classList.add("hidden");
+  }
+}
+
+function openList() {
+  if (docked || mode !== "play") return;
+  list.classList.remove("hidden");
+  controls.classList.add("hidden");
+  held.up = held.down = false;
+  mode = "list";
+}
+function closeList() {
+  if (mode !== "list") return;
+  list.classList.add("hidden");
+  controls.classList.remove("hidden");
+  mode = "play";
+}
+el("progress").addEventListener("click", openList);
+el("list-close").addEventListener("click", closeList);
+
+const UP_KEYS = ["ArrowUp", "ArrowRight", "w", "d"], DOWN_KEYS = ["ArrowDown", "ArrowLeft", "s", "a"];
+addEventListener("keydown", e => {
+  if (UP_KEYS.includes(e.key)) held.up = true;
+  if (DOWN_KEYS.includes(e.key)) held.down = true;
+  if (e.key === "Enter" || e.key === " ") {
+    e.preventDefault();
+    if (mode === "list") closeList();
+    else if (mode === "play") openStopHere();
+    else closeCard();
+  }
+  if (e.key === "Escape") { closeList(); if (mode === "card") closeCard(); }
+});
+addEventListener("keyup", e => {
+  if (UP_KEYS.includes(e.key)) held.up = false;
+  if (DOWN_KEYS.includes(e.key)) held.down = false;
+});
+function holdButton(id, direction) {
+  const button = el(id);
+  button.addEventListener("pointerdown", e => { held[direction] = true; button.setPointerCapture(e.pointerId); });
+  for (const ev of ["pointerup", "pointercancel"]) button.addEventListener(ev, () => { held[direction] = false; });
+  // Stops the long-press menu on phones while a button is held.
+  button.addEventListener("contextmenu", e => e.preventDefault());
+}
+holdButton("up", "up");
+holdButton("down", "down");
+
+// The screen is a grid of character cells, redrawn every frame.
+const canvas = el("c");
+const ctx = canvas.getContext("2d");
+let cols, rows, cw, ch, grid, colors, depth, snow;
+
+function resize() {
+  // Scale by devicePixelRatio so the text is sharp on phone screens.
+  const dpr = devicePixelRatio || 1;
+  canvas.width = innerWidth * dpr;
+  canvas.height = innerHeight * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  const fontSize = Math.max(9, Math.min(innerWidth / 100, innerHeight / 50));
+  ctx.font = fontSize + "px monospace";
+  ctx.textBaseline = "top";
+  cw = ctx.measureText("M").width;
+  ch = fontSize;
+  cols = Math.floor(innerWidth / cw);
+  rows = Math.floor(innerHeight / ch);
+
+  grid = new Array(cols * rows);
+  colors = new Array(cols * rows);
+  depth = new Array(cols * rows);
+
+  snow = [];
+  for (let i = 0; i < cols * rows / 60; i++) {
+    snow.push({ x: Math.random() * cols, y: Math.random() * rows, speed: 2 + Math.random() * 3 });
+  }
+
+  // Side panels are wide on landscape screens and thin on phones. The list docks when it fits.
+  side = Math.round(cols * (innerWidth > innerHeight ? 0.18 : 0.04));
+  docked = innerWidth > innerHeight && side * cw >= 170;
+  layoutList();
+}
+addEventListener("resize", resize);
+resize();
+
+function put(c, r, char, color) {
+  c = Math.floor(c); r = Math.floor(r);
+  if (c < 0 || c >= cols || r < 0 || r >= rows) return;
+  grid[r * cols + c] = char;
+  colors[r * cols + c] = color;
+}
+
+function putArt(lines, c, r, color) {
+  lines.forEach((line, i) => {
+    for (let j = 0; j < line.length; j++) {
+      if (line[j] !== " ") put(c + j, r + i, line[j], color);
+    }
+  });
+}
+
+function drawSnow(dt) {
+  for (const flake of snow) {
+    flake.y += flake.speed * dt;
+    if (flake.y >= rows) { flake.y = 0; flake.x = Math.random() * cols; }
+    put(flake.x, flake.y, ".", GRAY);
+  }
+}
+
+// A red line on each side, with a zigzag strand of bulbs beside it.
+function drawSides(t) {
+  for (let r = 0; r < rows; r++) {
+    put(side, r, "|", RED);
+    put(cols - 1 - side, r, "|", RED);
+  }
+  if (side < 6) return;
+  const width = side - 3, period = 2 * width;
+  for (let r = 0; r < rows; r++) {
+    const step = r % period;
+    const offset = 1 + (step < width ? step : period - step);
+    const char = step < width ? "\\" : "/";
+    const bulb = r % 3 === 0;
+    const color = LIGHT_COLORS[(Math.floor(r / 3) + Math.floor(t * 2)) % 4];
+    put(offset, r, bulb ? "o" : char, bulb ? color : GREEN);
+    if (docked) continue;   // the docked list uses the right panel
+    put(cols - 1 - offset, r, bulb ? "o" : (char === "/" ? "\\" : "/"), bulb ? color : GREEN);
+  }
+}
+
+// Draws the tree, the trail, the checkpoints and the player's cell.
+function drawTree(t, top, scaleX, scaleY) {
+  const cos = Math.cos(yaw), sin = Math.sin(yaw);
+  depth.fill(-Infinity);
+
+  // Rotates a point around the trunk and draws it, unless something closer already fills that cell.
+  // Returns the cell, or null when the point is hidden or off screen.
+  function plot(p, char, color) {
+    const x = p.x * cos + p.z * sin;
+    const z = -p.x * sin + p.z * cos;
+    const c = Math.floor(cols / 2 + x * scaleX);
+    const r = Math.floor(top + (p.y - TREE_TOP) * scaleY);
+    if (c < 0 || c >= cols || r < 0 || r >= rows) return null;
+    const i = r * cols + c;
+    if (z <= depth[i]) return null;
+    depth[i] = z;
+    put(c, r, typeof char === "function" ? char(x, z) : char, color);
+    return { c, r };
+  }
+
+  for (const p of points) {
+    if (p.light) {
+      plot(p, Math.sin(t * 4 + p.blink) > 0 ? "o" : ".", p.light);
+    } else {
+      // Brightest where a branch faces the viewer, with the light slightly to the left.
+      plot(p, (x, z) => {
+        const facing = p.r > 0.001 ? (z - 0.6 * x) / (p.r * 1.17) : 1;
+        return RAMP[Math.round(Math.max(0, facing) * (RAMP.length - 1))];
+      }, GREEN);
+    }
+  }
+  for (const dot of trail) {
+    if (dot.s > 0.995) continue;
+    plot(dot, ":", dot.s <= player ? GOLD : DIMGOLD);
+  }
+  for (const stop of stops) {
+    const p = pathPos(stop.s);
+    p.z *= 1.02; p.x *= 1.02;   // slightly outside the trail, so the marker wins the depth test
+    if (stop.seen) plot(p, "♥", RED);
+    else plot(p, "?", Math.floor(t * 3) % 2 ? GOLD : WHITE);
+  }
+  const me = pathPos(player);
+  me.x *= 1.05; me.z *= 1.05;
+  // Reserves the player's cell. drawPlayer paints the badge after the grid is drawn.
+  playerCell = plot(me, " ", WHITE);
+}
+
+// The player is a large @ on a pulsing red circle with "you" above it.
+let playerCell = null;
+function drawPlayer(t) {
+  if (!playerCell) return;
+  const x = (playerCell.c + 0.5) * cw, y = (playerCell.r + 0.5) * ch;
+  const size = ch * (1.35 + 0.1 * Math.sin(t * 5));
+  ctx.fillStyle = RED;
+  ctx.beginPath();
+  ctx.arc(x, y, size * 0.62, 0, 2 * Math.PI);
+  ctx.fill();
+  ctx.fillStyle = WHITE;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = "bold " + Math.round(size) + "px monospace";
+  ctx.fillText("@", x, y + size * 0.04);
+  ctx.font = "bold " + Math.round(ch * 0.9) + "px monospace";
+  ctx.fillText("you", x, y - size * 0.62 - ch * 0.7);
+  ctx.font = ch + "px monospace";
+  ctx.textAlign = "left";
+  ctx.textBaseline = "top";
+}
+
+function update(dt) {
+  if (mode === "play") {
+    const direction = (held.up ? 1 : 0) - (held.down ? 1 : 0);
+    const before = player;
+    player = Math.min(1, Math.max(0, player + direction * CLIMB_SPEED * dt));
+
+    // The first time the player reaches a checkpoint, stop there and open its card.
+    for (const stop of stops) {
+      if (!stop.seen && before < stop.s && player >= stop.s) {
+        player = stop.s;
+        stop.seen = true;
+        saveProgress();
+        showCard(stop, "memory " + (stops.indexOf(stop) + 1) + " / " + stops.length, "continue ▲");
+        break;
+      }
+    }
+    if (!finished && player >= 1) {
+      finished = true;
+      saveProgress();
+      showCard(FINALE, "the top", "♥");
+    }
+    saveTimer += dt;
+    if (direction !== 0 && saveTimer > 0.5) { saveTimer = 0; saveProgress(); }
+  }
+
+  // The title screen spins slowly. During play the tree turns so the player stays in front.
+  if (mode === "intro") {
+    yaw += dt * 0.4;
+  } else {
+    const target = pathPos(player).angle - Math.PI / 2;
+    yaw += (target - yaw) * Math.min(1, dt * 4);
+  }
+
+  const seen = stops.filter(stop => stop.seen).length;
+  el("progress").textContent = (docked ? "" : "☰ ") + "memories " + seen + " / " + stops.length;
+  el("view").classList.toggle("hidden", !stopHere());
+}
+
+// Progress is kept in this browser's localStorage, so a refresh continues where the player left off.
+const SAVE_KEY = "our-2026-progress";
+let saveTimer = 0;
+
+// localStorage throws in some private browsing modes. The game then runs without saving.
+function saveProgress() {
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ player, finished, seen: stops.map(stop => stop.seen) }));
+  } catch {}
+}
+
+function loadProgress() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(SAVE_KEY));
+    // A save with a different number of checkpoints came from an older version, so it is ignored.
+    if (!saved || !Array.isArray(saved.seen) || saved.seen.length !== stops.length) return false;
+    player = Math.min(1, Math.max(0, +saved.player || 0));
+    finished = !!saved.finished;
+    stops.forEach((stop, i) => { stop.seen = !!saved.seen[i]; });
+    return player > 0 || finished || stops.some(stop => stop.seen);
+  } catch {
+    return false;
+  }
+}
+
+function startOver() {
+  try { localStorage.removeItem(SAVE_KEY); } catch {}
+  player = 0;
+  finished = false;
+  stops.forEach(stop => { stop.seen = false; });
+  renderList();
+  closeCard();
+}
+el("card-restart").addEventListener("click", startOver);
+addEventListener("pagehide", saveProgress);
+
+// Turns the tree the short way round to face the player when the title card closes.
+function start() {
+  const target = pathPos(player).angle - Math.PI / 2;
+  yaw = target + ((((yaw - target) % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI)) - Math.PI;
+}
+
+let lastTime = 0;
+function frame(ms) {
+  const t = ms / 1000;
+  const dt = Math.min(0.05, t - lastTime);
+  lastTime = t;
+  update(dt);
+
+  grid.fill(" ");
+  colors.fill("");
+
+  // Leave rows at the bottom for the buttons and the iPhone home bar.
+  const bannerWidth = Math.max(...BANNER.map(line => line.length));
+  const buttonRows = Math.ceil(105 / ch);
+  let bannerTop = 1;
+  let treeTop = bannerTop + BANNER.length + 5;
+  let treeRows = rows - treeTop - TRUNK.length - 1 - buttonRows;
+  // On short screens, such as a phone held sideways, drop the banner to keep the tree playable.
+  const showBanner = treeRows >= 22;
+  if (!showBanner) {
+    treeTop = 4;
+    treeRows = rows - treeTop - TRUNK.length - 1 - buttonRows;
+  }
+  let scaleY = treeRows / (TREE_BOTTOM - TREE_TOP);
+  let scaleX = scaleY * ch / cw;
+  const maxScaleX = (cols - 2 * side - 4) / 1.9;
+  if (scaleX > maxScaleX) { scaleY *= maxScaleX / scaleX; scaleX = maxScaleX; }
+  // When the width limits the tree, center everything vertically.
+  const spare = treeRows - (TREE_BOTTOM - TREE_TOP) * scaleY;
+  bannerTop += Math.floor(spare / 2);
+  treeTop += Math.floor(spare / 2);
+  const treeBottom = treeTop + (TREE_BOTTOM - TREE_TOP) * scaleY + 1;
+
+  drawSnow(dt);
+  drawSides(t);
+  if (showBanner) putArt(BANNER, (cols - bannerWidth) / 2, bannerTop, RED);
+  drawTree(t, treeTop, scaleX, scaleY);
+  // The star blinks until the player reaches the top, then stays gold.
+  putArt(STAR, cols / 2 - 1, treeTop - 3, finished ? GOLD : (Math.floor(t * 2) % 2 ? GOLD : GRAY));
+  putArt(TRUNK, cols / 2 - 2, treeBottom, BROWN);
+
+  ctx.fillStyle = BG;
+  ctx.fillRect(0, 0, innerWidth, innerHeight);
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const i = r * cols + c;
+      if (grid[i] === " ") continue;
+      ctx.fillStyle = colors[i];
+      ctx.fillText(grid[i], c * cw, r * ch);
+    }
+  }
+  if (mode !== "intro") drawPlayer(t);
+  requestAnimationFrame(frame);
+}
+
+// Download every photo on the title screen, so each card opens without a wait.
+for (const memory of [...CHECKPOINTS, FINALE]) {
+  if (memory.photo) new Image().src = memory.photo;
+}
+
+// Instructions for a touch screen or a keyboard, whichever she is using.
+function howToPlay() {
+  const touch = matchMedia("(pointer: coarse)").matches;
+  const climb = touch
+    ? "Hold the ▲ button at the bottom to climb. Hold ▼ to go back down."
+    : "Hold ▲ or the up arrow key to climb. Hold ▼ or the down arrow key to go back down.";
+  const again = docked
+    ? "Click a memory in the list on the right to see it again."
+    : (touch ? "Tap ☰ memories to see the ones you've found." : "Click ☰ memories to see the ones you've found.");
+  return climb + "\n" + again;
+}
+
+// A returning player gets "continue" and a "start over" button. A new player gets "start".
+const returning = loadProgress();
+showCard(INTRO, "", returning ? "continue ▲" : "start ▲", howToPlay());
+el("card-restart").classList.toggle("hidden", !returning);
+mode = "intro";
+renderList();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

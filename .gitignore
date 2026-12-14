@@ -1,0 +1,6 @@
+# Private: the messages and photos. They reach the site only inside the encrypted index.html.
+memories.js
+photos/
+
+# StatiCrypt's local settings.
+.staticrypt.json
